@@ -20,7 +20,11 @@ const state = {
 // Renders the Home dashboard and switches to the Home view.
 function showHome() {
   const decks = flashcardModel.getDecks(state.searchQuery);
-  flashcardView.renderHome(decks, flashcardModel.getMasteryPercent);
+  flashcardView.renderHome(
+    decks,
+    flashcardModel.getMasteryPercent,
+    state.searchQuery
+  );
   flashcardView.showView('home');
 }
 
@@ -154,7 +158,11 @@ function bindEvents() {
   document.querySelector('#search-input').addEventListener('input', (event) => {
     state.searchQuery = event.target.value;
     const decks = flashcardModel.getDecks(state.searchQuery);
-    flashcardView.renderHome(decks, flashcardModel.getMasteryPercent);
+    flashcardView.renderHome(
+      decks,
+      flashcardModel.getMasteryPercent,
+      state.searchQuery
+    );
   });
 
   document.querySelector('#decks-grid').addEventListener('click', (event) => {

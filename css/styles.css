@@ -312,6 +312,52 @@ button {
   margin-top: 6px;
 }
 
+.search-highlight {
+  background-color: #fef08a;
+  color: var(--color-text);
+  padding: 0 2px;
+  border-radius: 3px;
+}
+
+.deck-search-matches {
+  background-color: #f9f9fb;
+  border: 1px solid #ececef;
+  border-radius: var(--radius-sm);
+  padding: 10px 12px;
+  font-size: 0.86rem;
+}
+
+.deck-search-matches-label {
+  margin: 0 0 6px;
+  font-weight: 500;
+  color: var(--color-primary);
+}
+
+.deck-search-match-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.deck-search-match-item {
+  line-height: 1.4;
+  color: var(--color-text);
+}
+
+.deck-search-match-tag {
+  font-weight: 600;
+  color: var(--color-text-muted);
+}
+
+.deck-search-more {
+  margin: 6px 0 0;
+  font-size: 0.82rem;
+  color: var(--color-text-muted);
+}
+
 .empty-state {
   text-align: center;
   color: var(--color-text-muted);

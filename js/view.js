@@ -15,6 +15,86 @@ function escapeHtml(text) {
     .replaceAll("'", '&#39;');
 }
 
+// Escapes special RegExp characters in user search input.
+function escapeRegExp(text) {
+  return String(text ?? '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+// Safely highlights all occurrences of query inside text using <mark>.
+function highlightMatch(text, query) {
+  const raw = String(text ?? '');
+  const trimmed = query.trim();
+  if (!trimmed) return escapeHtml(raw);
+
+  const regex = new RegExp(`(${escapeRegExp(trimmed)})`, 'gi');
+  return raw
+    .split(regex)
+    .map((part, idx) =>
+      idx % 2 === 1
+        ? `<mark class="search-highlight">${escapeHtml(part)}</mark>`
+        : escapeHtml(part)
+    )
+    .join('');
+}
+
+// Truncates long card text around the first match so search previews stay compact.
+function truncateAroundMatch(text, query, maxLength = 90) {
+  const raw = String(text ?? '');
+  if (raw.length <= maxLength) return raw;
+
+  const lower = raw.toLowerCase();
+  const idx = lower.indexOf(query.trim().toLowerCase());
+  if (idx === -1 || idx < maxLength - 20) {
+    return `${raw.slice(0, maxLength - 1).trimEnd()}…`;
+  }
+
+  const start = Math.max(0, idx - 25);
+  const end = Math.min(raw.length, start + maxLength);
+  const prefix = start > 0 ? '…' : '';
+  const suffix = end < raw.length ? '…' : '';
+  return `${prefix}${raw.slice(start, end).trim()}${suffix}`;
+}
+
+// Renders matching card snippets inside a deck card when a search query is active.
+function renderSearchMatches(deck, query) {
+  const trimmed = query.trim();
+  if (!trimmed) return '';
+
+  const lower = trimmed.toLowerCase();
+  const matchingCards = deck.cards.filter(
+    (card) =>
+      card.question.toLowerCase().includes(lower) ||
+      card.answer.toLowerCase().includes(lower)
+  );
+
+  if (matchingCards.length === 0) return '';
+
+  const previewItems = matchingCards
+    .slice(0, 2)
+    .map((card) => {
+      const questionMatched = card.question.toLowerCase().includes(lower);
+      const label = questionMatched ? 'Q' : 'A';
+      const sourceText = questionMatched ? card.question : card.answer;
+      const snippet = truncateAroundMatch(sourceText, trimmed);
+      return `<li class="deck-search-match-item"><span class="deck-search-match-tag">${label}:</span> ${highlightMatch(snippet, trimmed)}</li>`;
+    })
+    .join('');
+
+  const remaining = matchingCards.length - 2;
+  const moreHtml =
+    remaining > 0
+      ? `<p class="deck-search-more">+ ${remaining} more matching ${remaining === 1 ? 'card' : 'cards'}</p>`
+      : '';
+
+  return `
+    <div class="deck-search-matches">
+      <p class="deck-search-matches-label">${matchingCards.length} matching ${matchingCards.length === 1 ? 'card' : 'cards'}:</p>
+      <ul class="deck-search-match-list">${previewItems}</ul>
+      ${moreHtml}
+    </div>
+  `;
+}
+
 // Returns an accessible status pill HTML string for a flashcard's mastery status.
 function renderStatusBadge(status) {
   const labels = {
@@ -114,7 +194,7 @@ export const flashcardView = {
   },
 
   // Renders the deck cards on the Home dashboard.
-  renderHome(decks, getMasteryPercent) {
+  renderHome(decks, getMasteryPercent, searchQuery = '') {
     const grid = document.querySelector('#decks-grid');
     const empty = document.querySelector('#home-empty');
 
@@ -133,11 +213,13 @@ export const flashcardView = {
         const mastery = getMasteryPercent(deck);
         const count = deck.cards.length;
         const safeTitle = escapeHtml(deck.title);
+        const highlightedTitle = highlightMatch(deck.title, searchQuery);
+        const searchMatchesHtml = renderSearchMatches(deck, searchQuery);
 
         return `
           <article class="deck-card">
             <div class="deck-card-header">
-              <h2 class="deck-title">${safeTitle}</h2>
+              <h2 class="deck-title">${highlightedTitle}</h2>
               <div class="deck-card-actions">
                 <button type="button" class="icon-btn" data-action="edit-deck" data-deck-id="${escapeHtml(deck.id)}" title="Edit Deck" aria-label="Edit ${safeTitle}">${EDIT_ICON}</button>
                 <button type="button" class="icon-btn icon-btn--delete" data-action="delete-deck" data-deck-id="${escapeHtml(deck.id)}" title="Delete Deck" aria-label="Delete ${safeTitle}">${DELETE_ICON}</button>
@@ -150,6 +232,7 @@ export const flashcardView = {
             <div class="progress-track" role="progressbar" aria-valuenow="${mastery}" aria-valuemin="0" aria-valuemax="100" aria-label="${safeTitle} mastery">
               <div class="progress-fill" style="width: ${mastery}%;"></div>
             </div>
+            ${searchMatchesHtml}
             <div class="deck-card-footer">
               <button type="button" class="btn btn-primary" data-action="study-deck" data-deck-id="${escapeHtml(deck.id)}">Study Now</button>
             </div>
