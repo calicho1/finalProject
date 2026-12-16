@@ -7,12 +7,16 @@ let decks = [];
 
 // Generates a unique ID with a prefix.
 function makeId(prefix) {
-  return `${prefix}-${Date.now()}`;
+  return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
 }
 
 // Saves the current decks array to localStorage.
 function save() {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify({ decks }));
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ decks }));
+  } catch (err) {
+    // Ignore storage quota or private-mode errors so in-memory state still works.
+  }
 }
 
 // Fetches starter decks from data/decks.json.
@@ -28,13 +32,17 @@ async function fetchStarterDecks() {
 export const flashcardModel = {
   // Loads decks from localStorage, or fetches starter data on first visit.
   async init() {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      if (parsed && Array.isArray(parsed.decks)) {
-        decks = parsed.decks;
-        return decks;
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && Array.isArray(parsed.decks)) {
+          decks = parsed.decks;
+          return decks;
+        }
       }
+    } catch (err) {
+      // Fall back to starter decks if stored JSON is corrupted or unreadable.
     }
 
     decks = await fetchStarterDecks();
@@ -75,8 +83,64 @@ export const flashcardModel = {
   // Calculates the rounded percentage of mastered cards in a deck.
   getMasteryPercent(deck) {
     if (!deck || deck.cards.length === 0) return 0;
-    const mastered = deck.cards.filter((card) => card.status === 'mastered').length;
+    const mastered = deck.cards.filter(
+      (card) => card.status === 'mastered'
+    ).length;
     return Math.round((mastered / deck.cards.length) * 100);
+  },
+
+  // Aggregates overall and per-deck statistics using reduce.
+  getOverallStats() {
+    const totals = decks.reduce(
+      (acc, deck) => {
+        const deckMastered = deck.cards.filter(
+          (card) => card.status === 'mastered'
+        ).length;
+        const deckReview = deck.cards.filter(
+          (card) => card.status === 'review'
+        ).length;
+
+        acc.totalCards += deck.cards.length;
+        acc.masteredCount += deckMastered;
+        acc.reviewCount += deckReview;
+        return acc;
+      },
+      { totalCards: 0, masteredCount: 0, reviewCount: 0 }
+    );
+
+    const overallMasteryPercent =
+      totals.totalCards === 0
+        ? 0
+        : Math.round((totals.masteredCount / totals.totalCards) * 100);
+
+    const deckBreakdown = decks.map((deck) => {
+      const masteredCount = deck.cards.filter(
+        (card) => card.status === 'mastered'
+      ).length;
+      const reviewCount = deck.cards.filter(
+        (card) => card.status === 'review'
+      ).length;
+      return {
+        id: deck.id,
+        title: deck.title,
+        totalCards: deck.cards.length,
+        masteredCount,
+        reviewCount,
+        masteryPercent: this.getMasteryPercent(deck),
+        cards: deck.cards.map((card) => ({
+          id: card.id,
+          question: card.question,
+          status: card.status,
+        })),
+      };
+    });
+
+    return {
+      totalDecks: decks.length,
+      ...totals,
+      overallMasteryPercent,
+      deckBreakdown,
+    };
   },
 
   // Creates a new empty deck and saves it.
